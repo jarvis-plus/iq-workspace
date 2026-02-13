@@ -165,6 +165,21 @@ async def submit_signed_tx(signed_tx_base64: str):
         sig = result.value
         await connection.confirm_transaction(sig)
         return {"signature": str(sig)}
+    except Exception as e:
+        msg = str(e)
+        if "insufficient lamports" in msg:
+            import re
+            m = re.search(r'insufficient lamports (\d+), need (\d+)', msg)
+            if m:
+                have = int(m.group(1)) / 1e9
+                need = int(m.group(2)) / 1e9
+                return {"error": f"Insufficient SOL. You have ~{have:.4f} SOL but need ~{need:.4f} SOL. Please add at least {need - have:.4f} SOL to your wallet."}
+            return {"error": "Insufficient SOL to complete the transaction. Please fund your wallet."}
+        if "Blockhash not found" in msg or "blockhash" in msg.lower():
+            return {"error": "Transaction expired. Please try again."}
+        if "already been processed" in msg:
+            return {"error": "Transaction already processed."}
+        return {"error": msg}
     finally:
         await connection.close()
 

@@ -9,6 +9,7 @@ from iqlabs import writer, reader
 from solana.rpc.async_api import AsyncClient
 from solders.keypair import Keypair
 from solders.signature import Signature
+from solders.pubkey import Pubkey
 
 KEYPAIR_PATH = os.environ.get("KEYPAIR_PATH", "/root/clawd/jarvis-wallet.json")
 RPC_URL = os.environ.get("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com")
@@ -113,12 +114,51 @@ async def list_tables():
     tables = await reader.get_tablelist_from_root(DB_ROOT, str(signer.pubkey()))
     return tables
 
-async def list_files():
+async def list_files(pubkey_str=None):
+    """List files from on-chain inventory by reading CodeIn transactions."""
     from iqlabs.sdk.utils.connection_helper import set_rpc_url
     set_rpc_url(RPC_URL)
-    signer = get_signer()
+    pk = Pubkey.from_string(pubkey_str) if pubkey_str else get_signer().pubkey()
     try:
-        files = await reader.fetch_inventory_transactions(signer.pubkey(), limit=50)
+        txs = await reader.fetch_account_transactions(pk, limit=50)
+        conn = AsyncClient(RPC_URL)
+        files = []
+        for t in txs:
+            sig_str = str(t.signature)
+            if t.err:
+                continue
+            try:
+                resp = await conn.get_transaction(
+                    Signature.from_string(sig_str),
+                    encoding="base64", max_supported_transaction_version=0
+                )
+                if not resp.value:
+                    continue
+                meta = resp.value.transaction.meta
+                logs = [str(l) for l in (meta.log_messages or [])]
+                if not any("UserInventoryCodeIn" in l for l in logs):
+                    continue
+                msg = resp.value.transaction.transaction.message
+                for ix in msg.instructions:
+                    data = bytes(ix.data)
+                    if len(data) < 50:
+                        continue
+                    slen = int.from_bytes(data[12:16], 'little')
+                    if slen < 1 or slen > 5000 or 16 + slen > len(data):
+                        continue
+                    payload = data[16:16+slen].decode('utf-8')
+                    obj = json.loads(payload)
+                    files.append({
+                        "filename": obj.get("filename", "unknown"),
+                        "filetype": obj.get("filetype", ""),
+                        "signature": sig_str,
+                        "tx": sig_str,
+                        "block_time": t.block_time if hasattr(t, 'block_time') else None
+                    })
+                    break
+            except:
+                continue
+        await conn.close()
         return files
     except Exception as e:
         return []
@@ -138,16 +178,16 @@ async def upload_file(filename, data_b64, filetype=""):
     finally:
         await connection.close()
 
-async def read_profile():
+async def read_profile(pubkey_str=None):
     """Read user state as profile."""
     from iqlabs.sdk.utils.connection_helper import set_rpc_url
     set_rpc_url(RPC_URL)
-    signer = get_signer()
+    pk_str = pubkey_str or str(get_signer().pubkey())
     try:
-        state = await reader.read_user_state(str(signer.pubkey()))
-        return state or {"name": "", "bio": "", "pubkey": str(signer.pubkey())}
+        state = await reader.read_user_state(pk_str)
+        return state or {"name": "", "bio": "", "pubkey": pk_str}
     except Exception:
-        return {"name": "", "bio": "", "pubkey": str(signer.pubkey())}
+        return {"name": "", "bio": "", "pubkey": pk_str}
 
 async def save_profile(name, bio):
     """Save profile as a note with special type."""
@@ -170,24 +210,24 @@ async def save_profile(name, bio):
     finally:
         await connection.close()
 
-async def list_connections():
+async def list_connections(pubkey_str=None):
     """List all connections for the wallet."""
     from iqlabs.sdk.utils.connection_helper import set_rpc_url
     set_rpc_url(RPC_URL)
-    signer = get_signer()
+    pk_str = pubkey_str or str(get_signer().pubkey())
     try:
-        connections = await reader.fetch_user_connections(str(signer.pubkey()))
+        connections = await reader.fetch_user_connections(pk_str)
         return connections or []
     except Exception as e:
         return []
 
-async def check_connection(target_pubkey):
+async def check_connection(target_pubkey, pubkey_str=None):
     """Check connection status with a target."""
     from iqlabs.sdk.utils.connection_helper import set_rpc_url
     set_rpc_url(RPC_URL)
-    signer = get_signer()
+    pk_str = pubkey_str or str(get_signer().pubkey())
     try:
-        result = await reader.read_connection(DB_ROOT, str(signer.pubkey()), target_pubkey)
+        result = await reader.read_connection(DB_ROOT, pk_str, target_pubkey)
         return result or {"status": "none"}
     except Exception:
         return {"status": "none"}
@@ -257,7 +297,8 @@ if __name__ == "__main__":
         print(json.dumps(result, default=str))
     
     elif cmd == "list_files":
-        result = asyncio.run(list_files())
+        pk = sys.argv[2] if len(sys.argv) > 2 else None
+        result = asyncio.run(list_files(pk))
         print(json.dumps(result, default=str))
     
     elif cmd == "upload_file":
@@ -265,7 +306,8 @@ if __name__ == "__main__":
         print(json.dumps(result))
     
     elif cmd == "read_profile":
-        result = asyncio.run(read_profile())
+        pk = sys.argv[2] if len(sys.argv) > 2 else None
+        result = asyncio.run(read_profile(pk))
         print(json.dumps(result, default=str))
     
     elif cmd == "save_profile":
@@ -273,11 +315,13 @@ if __name__ == "__main__":
         print(json.dumps(result))
     
     elif cmd == "list_connections":
-        result = asyncio.run(list_connections())
+        pk = sys.argv[2] if len(sys.argv) > 2 else None
+        result = asyncio.run(list_connections(pk))
         print(json.dumps(result, default=str))
     
     elif cmd == "check_connection":
-        result = asyncio.run(check_connection(sys.argv[2]))
+        pk = sys.argv[3] if len(sys.argv) > 3 else None
+        result = asyncio.run(check_connection(sys.argv[2], pk))
         print(json.dumps(result, default=str))
     
     elif cmd == "request_friend":

@@ -159,6 +159,7 @@
         .page-header div { flex: 1; min-width: 200px; }
         .page-header h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
         .page-header p { color: var(--muted); font-size: 0.85rem; }
+        .section-limit { background: rgba(255,180,50,0.08); border: 1px solid rgba(255,180,50,0.2); border-radius: 6px; padding: 8px 12px; font-size: 0.75rem; color: #998a60; margin-top: 8px; line-height: 1.5; }
         .page-actions { display: flex; gap: 8px; align-items: flex-start; flex-shrink: 0; }
 
         /* Cards */
@@ -467,6 +468,7 @@
                     <div>
                         <h2>Notes</h2>
                         <p>Store permanent notes on Solana via IQLabs inscriptions</p>
+                        <p class="section-limit">⚡ Each note is an on-chain inscription (~0.003 SOL service fee + ~0.000025 SOL per signature). Text requires a signature every ~800 characters. Notes are permanent and publicly visible — no edits or deletes. Your wallet must be initialized first (~0.01 SOL one-time).</p>
                     </div>
                     <div class="page-actions">
                         <button class="btn btn-secondary btn-sm" onclick="exportNotes()">&#8615; Export JSON</button>
@@ -512,6 +514,7 @@
                     <div>
                         <h2>Database Tables</h2>
                         <p>On-chain structured data storage — like SQL but on Solana</p>
+                        <p class="section-limit">⚡ Tables are on-chain structured storage via IQLabs IQDB. Writes require a transaction per row (~0.000025 SOL gas). Tables are append-only — rows cannot be updated or deleted. Data is publicly visible on-chain. Table reads use PDA derivation from the root namespace.</p>
                     </div>
                 </div>
                 <div id="tablesContent">
@@ -548,6 +551,7 @@
                     <div>
                         <h2>On-Chain Files</h2>
                         <p>Upload and browse files inscribed on Solana</p>
+                        <p class="section-limit">⚡ Files are inscribed via Code-In — text requires a signature every ~800 chars, ASCII art every ~3000 chars. Each file costs a 0.003 SOL service fee on the final signature. Files are permanent, public, and tied to your wallet's inventory PDA. Large files are chunked across multiple transactions.</p>
                     </div>
                 </div>
                 <div class="card">
@@ -579,6 +583,7 @@
                     <div>
                         <h2>Connections</h2>
                         <p>Manage on-chain connections with other wallets</p>
+                        <p class="section-limit">⚡ Both parties must have initialized IQLabs accounts (~0.01 SOL each). Connection requests, approvals, and rejections each cost a transaction. Connection state is stored on-chain via PDAs and publicly visible. Required for messaging.</p>
                     </div>
                 </div>
                 <div class="card">
@@ -608,6 +613,7 @@
                     <div>
                         <h2>Messages</h2>
                         <p>On-chain encrypted messaging between connected wallets</p>
+                        <p class="section-limit">⚡ Requires an approved on-chain connection before messaging. Each message is a transaction (~0.000025 SOL). Messages are stored on-chain via connection-derived PDAs. DM retrieval requires the connection seed between both parties. All data is on-chain and technically public.</p>
                     </div>
                 </div>
                 <div style="display:flex;gap:16px;flex-wrap:wrap;">
@@ -653,6 +659,7 @@
                     <div>
                         <h2>Profile</h2>
                         <p>Your on-chain identity stored via IQLabs tables</p>
+                        <p class="section-limit">⚡ Profile is derived from your wallet's on-chain user state (allocated ~1000 bytes on initialization). Each profile update is a new Code-In inscription — previous versions remain on-chain. All profile data is publicly readable by anyone with your wallet address.</p>
                     </div>
                 </div>
                 <div class="card">
@@ -679,11 +686,14 @@
                     <div>
                         <h2>Activity</h2>
                         <p>Recent on-chain operations</p>
+                        <p class="section-limit">⚡ Shows last 30 transactions for the connected wallet via Solana RPC. Displays all wallet transactions, not just IQLabs — includes transfers, swaps, etc. Each transaction is fetched individually from the RPC for metadata.</p>
                     </div>
+                    <button class="btn btn-sm" onclick="loadOnChainActivity()" id="refreshActivityBtn">&#8635; Refresh</button>
                 </div>
                 <div class="card">
+                    <div id="onChainActivity" style="margin-bottom:16px"></div>
                     <div id="activityFeed">
-                        <div class="empty"><div class="empty-icon">&#9672;</div>Activity will appear as you use the workspace</div>
+                        <div class="empty"><div class="empty-icon">&#9672;</div>Connect a wallet to see on-chain activity</div>
                     </div>
                 </div>
             </div>
@@ -927,6 +937,10 @@
                 logActivity('write', `<strong>${w.name} connected:</strong> ${walletPublicKey.slice(0, 6)}...${walletPublicKey.slice(-4)}`);
                 fetchBalance();
                 loadProfile();
+                loadOnChainActivity();
+                loadNotes();
+                loadFiles();
+                loadConnections();
 
             } catch (err) {
                 console.error('[Wallet] Connection error:', err);
@@ -997,6 +1011,10 @@
                         updateWalletUI();
                         fetchBalance();
                         loadProfile();
+                        loadOnChainActivity();
+                        loadNotes();
+                        loadFiles();
+                        loadConnections();
                         logActivity('write', `<strong>Auto-connected:</strong> ${WALLETS[i].name}`);
                         break;
                     }
@@ -1025,6 +1043,36 @@
             clearTimeout(t._hideTimer);
             t._hideTimer = setTimeout(() => t.classList.remove('show'), duration);
             t.onclick = () => { clearTimeout(t._hideTimer); t.classList.remove('show'); };
+        }
+
+        async function loadOnChainActivity() {
+            if (!walletPublicKey) return;
+            const container = document.getElementById('onChainActivity');
+            container.innerHTML = '<div style="color:#555;font-size:0.85rem;padding:8px 0">Loading on-chain activity...</div>';
+            try {
+                const resp = await fetch(`/iqlabs/api/activity?pubkey=${walletPublicKey}`);
+                const txs = await resp.json();
+                if (!txs.length) {
+                    container.innerHTML = '<div style="color:#555;font-size:0.85rem;padding:8px 0">No on-chain inscriptions found for this wallet</div>';
+                    return;
+                }
+                container.innerHTML = '<div style="font-weight:600;color:var(--text);margin-bottom:8px;font-size:0.9rem">On-Chain History (' + txs.length + ' transactions)</div>' +
+                    txs.map(t => {
+                        const time = t.block_time ? new Date(t.block_time * 1000).toLocaleString() : 'Unknown time';
+                        const sig = t.signature || '';
+                        const sigShort = sig ? sig.slice(0,8)+'...'+sig.slice(-4) : '';
+                        const failed = t.status === 'failed';
+                        return `<div class="activity-item">
+                            <div class="activity-dot ${failed ? 'read' : 'write'}"></div>
+                            <div>
+                                <div class="activity-text"><strong>${failed ? 'Failed' : 'Transaction'}</strong></div>
+                                <div class="activity-time">${time}${sig ? ' · <a href="https://solscan.io/tx/'+sig+'" target="_blank" style="color:var(--accent)">'+sigShort+'</a>' : ''}</div>
+                            </div>
+                        </div>`;
+                    }).join('');
+            } catch(e) {
+                container.innerHTML = '<div style="color:#ff6b6b;font-size:0.85rem;padding:8px 0">Failed to load on-chain activity</div>';
+            }
         }
 
         function logActivity(type, text) {
@@ -1129,8 +1177,8 @@
                 const msg = err.message || String(err);
                 if (err.code === 4001 || msg.includes('User rejected')) {
                     toast('Transaction cancelled by user', 'error');
-                } else if (msg.includes('no record of a prior credit') || msg.includes('AccountNotFound')) {
-                    toast('⚠️ Insufficient SOL — your wallet needs SOL to pay the inscription fee (~0.003 SOL)', 'error', 8000);
+                } else if (msg.includes('no record of a prior credit') || msg.includes('AccountNotFound') || msg.includes('Insufficient SOL') || msg.includes('insufficient lamports')) {
+                    toast('⚠️ Insufficient SOL — your wallet needs at least 0.01 SOL to cover inscription fees.', 'error', 8000);
                 } else if (msg.includes('blockhash not found') || msg.includes('Blockhash not found')) {
                     toast('Transaction expired. Please try again.', 'error');
                 } else if (msg.includes('Traceback')) {
@@ -1149,7 +1197,8 @@
 
         async function loadNotes() {
             try {
-                const res = await fetch(API + '/notes');
+                const url = walletPublicKey ? API + '/notes?pubkey=' + walletPublicKey : API + '/notes';
+                const res = await fetch(url);
                 allNotes = await res.json();
                 document.getElementById('totalNotes').textContent = allNotes.length;
                 document.getElementById('totalTx').textContent = allNotes.length + txCount;
@@ -1260,7 +1309,7 @@
         async function loadFiles() {
             toast('Fetching inventory...', 'loading', 15000);
             try {
-                const res = await fetch(API + '/files');
+                const res = await fetch(API + '/files' + (walletPublicKey ? '?pubkey=' + walletPublicKey : ''));
                 const data = await res.json();
                 logActivity('read', `<strong>Loaded files</strong> &mdash; ${Array.isArray(data) ? data.length : 0} items`);
                 const el = document.getElementById('filesList');
@@ -1378,7 +1427,7 @@
         async function loadConnections() {
             toast('Loading connections...', 'loading', 30000);
             try {
-                const res = await fetch(API + '/connections');
+                const res = await fetch(API + '/connections' + (walletPublicKey ? '?pubkey=' + walletPublicKey : ''));
                 const data = await res.json();
                 connectionsList = Array.isArray(data) ? data : [];
                 logActivity('read', `<strong>Loaded connections</strong> &mdash; ${connectionsList.length} found`);
@@ -1517,7 +1566,7 @@
         // === PROFILE ===
         async function loadProfile() {
             try {
-                const res = await fetch(API + '/profile');
+                const res = await fetch(API + '/profile' + (walletPublicKey ? '?pubkey=' + walletPublicKey : ''));
                 const data = await res.json();
                 if (data.name) {
                     document.getElementById('profileName').value = data.name;
