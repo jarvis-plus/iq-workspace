@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IQ Workspace — Full On-Chain App Platform</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #050508; --surface: rgba(255,255,255,0.02); --border: rgba(255,255,255,0.06);
+            --border-hover: rgba(255,255,255,0.12); --text: #e0e0e0; --muted: #555;
+            --accent: #00d4aa; --accent2: #7b61ff; --danger: #ff4455;
+            --radius: 12px;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        .bg-glow {
+            position: fixed; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(circle at 30% 20%, rgba(0,212,170,0.03) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 80%, rgba(123,97,255,0.03) 0%, transparent 50%);
+            pointer-events: none; z-index: 0;
+        }
+
+        .app { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px; background: rgba(255,255,255,0.01); border-right: 1px solid var(--border);
+            padding: 24px 16px; display: flex; flex-direction: column; flex-shrink: 0;
+            position: fixed; left: 0; top: 0; bottom: 0; z-index: 50;
+            transition: transform 0.3s ease;
+        }
+        .sidebar-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 32px; padding: 0 8px; }
+        .sidebar-logo .icon {
+            width: 32px; height: 32px; border-radius: 8px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 14px; color: #000;
+        }
+        .sidebar-logo span { font-weight: 700; font-size: 1rem; letter-spacing: -0.02em; }
+
+        /* Search bar in sidebar */
+        .sidebar-search {
+            position: relative; margin-bottom: 16px; padding: 0 4px;
+        }
+        .sidebar-search input {
+            width: 100%; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+            border-radius: 8px; padding: 8px 12px 8px 32px; color: var(--text);
+            font-size: 0.78rem; font-family: 'Inter', sans-serif; outline: none;
+            transition: border-color 0.2s;
+        }
+        .sidebar-search input::placeholder { color: #333; }
+        .sidebar-search input:focus { border-color: rgba(0,212,170,0.3); }
+        .sidebar-search .search-icon {
+            position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+            font-size: 0.75rem; color: #444; pointer-events: none;
+        }
+
+        .nav-section { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: #333; font-weight: 700; padding: 0 8px; margin-bottom: 8px; margin-top: 24px; }
+        .nav-section:first-of-type { margin-top: 0; }
+
+        .nav-item {
+            display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
+            cursor: pointer; font-size: 0.85rem; color: #777; transition: all 0.15s;
+            font-weight: 500; margin-bottom: 2px;
+        }
+        .nav-item:hover { background: var(--surface); color: var(--text); }
+        .nav-item.active { background: rgba(0,212,170,0.08); color: var(--accent); }
+        .nav-item .nav-icon { font-size: 1rem; width: 20px; text-align: center; }
+        .nav-item .badge {
+            margin-left: auto; background: var(--accent2); color: #fff;
+            font-size: 0.6rem; padding: 2px 6px; border-radius: 10px; font-weight: 700;
+        }
+
+        .sidebar-footer { margin-top: auto; padding: 16px 8px; border-top: 1px solid var(--border); }
+
+        /* Mobile hamburger */
+        .mobile-header {
+            display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+            background: rgba(5,5,8,0.95); backdrop-filter: blur(10px);
+            padding: 12px 16px; border-bottom: 1px solid var(--border);
+            align-items: center; justify-content: space-between;
+        }
+        .mobile-header .logo { display: flex; align-items: center; gap: 8px; }
+        .mobile-header .logo .icon {
+            width: 28px; height: 28px; border-radius: 6px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 12px; color: #000;
+        }
+        .mobile-header .logo span { font-weight: 700; font-size: 0.9rem; }
+        .hamburger {
+            background: none; border: none; color: var(--text); font-size: 1.4rem;
+            cursor: pointer; padding: 4px 8px;
+        }
+        .sidebar-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            z-index: 45;
+        }
+        .sidebar-overlay.show { display: block; }
+
+        /* Wallet button */
+        .wallet-btn {
+            display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+            border-radius: 10px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+            transition: all 0.2s; width: 100%; border: none; font-family: 'Inter', sans-serif;
+        }
+        .wallet-btn.disconnected {
+            background: linear-gradient(135deg, var(--accent2), #5b3fd4); color: #fff;
+        }
+        .wallet-btn.disconnected:hover { opacity: 0.9; transform: translateY(-1px); }
+        .wallet-btn.connected {
+            background: rgba(0,212,170,0.08); border: 1px solid rgba(0,212,170,0.15); color: var(--accent);
+        }
+        .wallet-btn.connected:hover { border-color: rgba(0,212,170,0.3); }
+        .wallet-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .wallet-dot.live { background: var(--accent); animation: pulse 2s infinite; }
+        .wallet-dot.off { background: #444; }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+        .wallet-addr {
+            font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+
+        /* Wallet modal */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200;
+            display: none; align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #111; border: 1px solid var(--border); border-radius: 16px;
+            padding: 28px; width: 420px; max-width: 90vw; max-height: 85vh; overflow-y: auto;
+        }
+        .modal h3 { font-size: 1.1rem; margin-bottom: 20px; font-weight: 700; }
+        .wallet-option {
+            display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+            border: 1px solid var(--border); border-radius: 10px; cursor: pointer;
+            transition: all 0.15s; margin-bottom: 8px; background: var(--surface);
+        }
+        .wallet-option:hover { border-color: var(--accent); background: rgba(0,212,170,0.04); }
+        .wallet-option img { width: 32px; height: 32px; border-radius: 8px; }
+        .wallet-option .name { font-weight: 600; font-size: 0.9rem; }
+        .wallet-option .desc { font-size: 0.72rem; color: #555; }
+        .wallet-option.not-installed { opacity: 0.6; }
+        .wallet-option.not-installed:hover { border-color: var(--accent2); background: rgba(123,97,255,0.04); }
+        .modal-close { color: #555; cursor: pointer; float: right; font-size: 1.2rem; }
+        .modal-close:hover { color: var(--text); }
+
+        /* Main content */
+        .main { flex: 1; padding: 32px 40px; max-width: 900px; overflow-y: auto; margin-left: 240px; }
+        .page { display: none; }
+        .page.active { display: block; }
+
+        .page-header { margin-bottom: 32px; display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+        .page-header div { flex: 1; min-width: 200px; }
+        .page-header h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+        .page-header p { color: var(--muted); font-size: 0.85rem; }
+        .page-actions { display: flex; gap: 8px; align-items: flex-start; flex-shrink: 0; }
+
+        /* Cards */
+        .card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 24px; margin-bottom: 16px; transition: border-color 0.2s;
+        }
+        .card:hover { border-color: var(--border-hover); }
+        .card-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+        /* Stats grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+        .stat-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 18px; text-align: center;
+        }
+        .stat-card .value { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+        .stat-card .label { font-size: 0.65rem; color: #444; text-transform: uppercase; letter-spacing: 1.5px; margin-top: 4px; font-weight: 600; }
+
+        /* Connect prompt */
+        .connect-prompt {
+            text-align: center; padding: 48px 24px;
+            border: 1px dashed rgba(123,97,255,0.2); border-radius: 16px;
+            background: rgba(123,97,255,0.02);
+        }
+        .connect-prompt h3 { color: var(--accent2); margin-bottom: 8px; }
+        .connect-prompt p { color: #555; font-size: 0.85rem; margin-bottom: 20px; }
+        .connect-prompt .btn { display: inline-block; }
+
+        /* Forms */
+        input, textarea, select {
+            width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+            border-radius: 8px; padding: 12px 14px; color: var(--text);
+            font-size: 0.9rem; font-family: 'Inter', sans-serif;
+            outline: none; transition: all 0.2s; margin-bottom: 10px;
+        }
+        input::placeholder, textarea::placeholder { color: #333; }
+        input:focus, textarea:focus, select:focus {
+            border-color: rgba(0,212,170,0.3); box-shadow: 0 0 0 3px rgba(0,212,170,0.05);
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        label { font-size: 0.75rem; color: #555; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px; }
+
+        .btn {
+            background: linear-gradient(135deg, var(--accent), #00b894); color: #000;
+            border: none; border-radius: 8px; padding: 11px 20px; font-size: 0.85rem;
+            font-weight: 700; cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,212,170,0.2); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+        .btn-secondary:hover { border-color: var(--border-hover); box-shadow: none; }
+        .btn-purple { background: linear-gradient(135deg, var(--accent2), #5b3fd4); color: #fff; }
+        .btn-danger { background: rgba(255,68,68,0.12); color: var(--danger); border: 1px solid rgba(255,68,68,0.2); }
+        .btn-danger:hover { box-shadow: none; background: rgba(255,68,68,0.2); }
+        .btn-sm { padding: 7px 14px; font-size: 0.78rem; }
+        .btn-row { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 24px; right: 24px; padding: 14px 20px;
+            border-radius: 10px; font-size: 0.85rem; font-weight: 500; z-index: 100;
+            transform: translateY(100px); opacity: 0; transition: all 0.3s; max-width: 480px;
+            cursor: pointer; line-height: 1.4;
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast.success { background: rgba(0,212,170,0.12); border: 1px solid rgba(0,212,170,0.25); color: var(--accent); }
+        .toast.error { background: rgba(255,68,68,0.12); border: 1px solid rgba(255,68,68,0.25); color: var(--danger); }
+        .toast.loading { background: rgba(123,97,255,0.12); border: 1px solid rgba(123,97,255,0.25); color: var(--accent2); }
+
+        /* Notes */
+        .note-item {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+            padding: 18px; margin-bottom: 8px; transition: all 0.2s;
+            animation: fadeIn 0.3s ease-out;
+        }
+        .note-item:hover { border-color: var(--border-hover); transform: translateX(2px); }
+        @keyframes fadeIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
+        .note-item .title { font-weight: 700; margin-bottom: 4px; }
+        .note-item .content { color: #666; font-size: 0.85rem; margin-bottom: 10px; white-space: pre-wrap; max-height: 80px; overflow: hidden; }
+        .note-item .meta {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 0.72rem; color: #333; padding-top: 10px; border-top: 1px solid var(--border);
+        }
+        .note-item .meta a { color: var(--accent2); text-decoration: none; font-weight: 600; }
+        .note-item .author { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: #444; margin-top: 4px; }
+
+        /* Table explorer */
+        .table-grid { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; width: 100%; overflow-x: auto; }
+        .table-grid table { width: 100%; border-collapse: collapse; }
+        .table-grid th {
+            text-align: left; padding: 10px 12px; background: rgba(123,97,255,0.06);
+            border-bottom: 1px solid var(--border); color: var(--accent2); font-size: 0.7rem;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .table-grid td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: #888; }
+        .table-grid tr:hover td { color: var(--text); }
+
+        /* Chain reader */
+        .tx-result {
+            background: #0a0a12; border: 1px solid var(--border); border-radius: 10px;
+            padding: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+            color: #888; white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow-y: auto;
+        }
+        .tx-result .key { color: var(--accent2); }
+        .tx-result .val { color: var(--accent); }
+
+        /* File list */
+        .file-item {
+            display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+            border-bottom: 1px solid var(--border); transition: background 0.15s;
+        }
+        .file-item:hover { background: var(--surface); }
+        .file-item .file-icon { font-size: 1.2rem; opacity: 0.4; }
+        .file-item .file-name { font-weight: 600; font-size: 0.85rem; }
+        .file-item .file-meta { font-size: 0.72rem; color: #444; font-family: 'JetBrains Mono', monospace; }
+        .file-item .file-info { flex: 1; }
+
+        .empty { text-align: center; padding: 48px; color: #333; }
+        .empty-icon { font-size: 2rem; margin-bottom: 12px; opacity: 0.2; }
+
+        /* Activity */
+        .activity-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+        .activity-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+        .activity-dot.write { background: var(--accent); }
+        .activity-dot.read { background: var(--accent2); }
+        .activity-text { font-size: 0.82rem; color: #777; }
+        .activity-text strong { color: var(--text); font-weight: 600; }
+        .activity-time { font-size: 0.7rem; color: #333; margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+
+        /* SOL balance */
+        .bal-badge {
+            font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #666;
+            margin-top: 8px; padding: 0 4px;
+        }
+
+        /* Messages */
+        .chat-container { display: flex; flex-direction: column; height: 400px; }
+        .chat-messages {
+            flex: 1; overflow-y: auto; padding: 16px 0;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .chat-msg {
+            max-width: 75%; padding: 10px 14px; border-radius: 12px;
+            font-size: 0.85rem; line-height: 1.4; animation: fadeIn 0.2s;
+        }
+        .chat-msg.sent {
+            align-self: flex-end; background: rgba(0,212,170,0.12);
+            border: 1px solid rgba(0,212,170,0.2); color: var(--accent);
+            border-bottom-right-radius: 4px;
+        }
+        .chat-msg.received {
+            align-self: flex-start; background: rgba(123,97,255,0.08);
+            border: 1px solid rgba(123,97,255,0.15); color: #b3a0ff;
+            border-bottom-left-radius: 4px;
+        }
+        .chat-msg .msg-time { font-size: 0.65rem; color: #444; margin-top: 4px; }
+        .chat-input {
+            display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border);
+        }
+        .chat-input input { flex: 1; margin-bottom: 0; }
+
+        /* Connections */
+        .conn-item {
+            display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+            border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px;
+            cursor: pointer; transition: all 0.15s; background: var(--surface);
+        }
+        .conn-item:hover { border-color: var(--border-hover); transform: translateX(2px); }
+        .conn-item.active { border-color: rgba(0,212,170,0.3); background: rgba(0,212,170,0.04); }
+        .conn-avatar {
+            width: 36px; height: 36px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; font-weight: 700;
+            font-size: 0.85rem; flex-shrink: 0;
+        }
+        .conn-avatar.pending { background: rgba(255,165,0,0.15); color: #ffa500; }
+        .conn-avatar.approved { background: rgba(0,212,170,0.15); color: var(--accent); }
+        .conn-avatar.blocked { background: rgba(255,68,68,0.15); color: var(--danger); }
+        .conn-info { flex: 1; min-width: 0; }
+        .conn-pubkey {
+            font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+            font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .conn-status { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+        .conn-status.pending { color: #ffa500; }
+        .conn-status.approved { color: var(--accent); }
+        .conn-status.blocked { color: var(--danger); }
+
+        /* File upload dropzone */
+        .dropzone {
+            border: 2px dashed rgba(123,97,255,0.2); border-radius: 12px;
+            padding: 40px 24px; text-align: center; cursor: pointer;
+            transition: all 0.2s; background: rgba(123,97,255,0.02);
+        }
+        .dropzone:hover, .dropzone.dragover {
+            border-color: rgba(123,97,255,0.4); background: rgba(123,97,255,0.06);
+        }
+        .dropzone-icon { font-size: 2rem; opacity: 0.3; margin-bottom: 8px; }
+        .dropzone-text { color: #555; font-size: 0.85rem; }
+        .dropzone-text strong { color: var(--accent2); }
+
+        /* Profile */
+        .profile-avatar {
+            width: 64px; height: 64px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 1.5rem; color: #000; margin-bottom: 16px;
+        }
+
+        /* Search results */
+        .search-results { margin-top: 16px; }
+        .search-result-item {
+            padding: 12px 16px; border-bottom: 1px solid var(--border);
+            transition: background 0.15s; cursor: pointer;
+        }
+        .search-result-item:hover { background: var(--surface); }
+        .search-result-item .sr-title { font-weight: 600; font-size: 0.85rem; margin-bottom: 2px; }
+        .search-result-item .sr-snippet { font-size: 0.78rem; color: #555; }
+        .search-result-item .sr-type {
+            font-size: 0.65rem; color: var(--accent2); text-transform: uppercase;
+            letter-spacing: 1px; font-weight: 600;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
+
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .mobile-header { display: flex; }
+            .main { margin-left: 0; padding: 72px 16px 20px; max-width: 100%; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .page-header { flex-direction: column; }
+            .page-actions { width: 100%; }
+            .chat-container { height: 300px; }
+            .chat-msg { max-width: 85%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+
+    <!-- Mobile header -->
+    <div class="mobile-header">
+        <div class="logo">
+            <div class="icon">IQ</div>
+            <span>IQ Workspace</span>
+        </div>
+        <button class="hamburger" onclick="toggleSidebar()">&#9776;</button>
+    </div>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <div class="app">
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <div class="icon">IQ</div>
+                <span>IQ Workspace</span>
+            </div>
+
+            <div class="nav-section" style="margin-top:8px;">Data</div>
+            <div class="nav-item active" onclick="showPage('notes', this)">
+                <span class="nav-icon">&#9998;</span> Notes
+            </div>
+            <div class="nav-item" onclick="showPage('tables', this)">
+                <span class="nav-icon">&#9638;</span> Tables
+            </div>
+            <div class="nav-item" onclick="showPage('files', this)">
+                <span class="nav-icon">&#9776;</span> Files
+            </div>
+
+            <div class="nav-section">Social</div>
+            <div class="nav-item" onclick="showPage('connections', this)">
+                <span class="nav-icon">&#9734;</span> Connections
+            </div>
+            <div class="nav-item" onclick="showPage('messages', this)">
+                <span class="nav-icon">&#9993;</span> Messages
+            </div>
+
+            <div class="nav-section">Tools</div>
+            <div class="nav-item" onclick="showPage('reader', this)">
+                <span class="nav-icon">&#8623;</span> Chain Reader
+            </div>
+            <div class="nav-item" onclick="showPage('profile', this)">
+                <span class="nav-icon">&#9673;</span> Profile
+            </div>
+            <div class="nav-item" onclick="showPage('activity', this)">
+                <span class="nav-icon">&#9672;</span> Activity
+            </div>
+
+            <div class="sidebar-footer">
+                <button class="wallet-btn disconnected" id="walletBtn" onclick="openWalletModal()">
+                    <div class="wallet-dot off"></div>
+                    <span>Connect Wallet</span>
+                </button>
+                <div class="bal-badge" id="balBadge"></div>
+            </div>
+        </div>
+
+        <div class="main">
+            <!-- NOTES PAGE -->
+            <div id="page-notes" class="page active">
+                <div class="page-header">
+                    <div>
+                        <h2>Notes</h2>
+                        <p>Store permanent notes on Solana via IQLabs inscriptions</p>
+                    </div>
+                    <div class="page-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="exportNotes()">&#8615; Export JSON</button>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:20px;">
+                    <input type="text" id="notesSearch" placeholder="Filter notes by title or content..." oninput="filterNotes()" style="margin-bottom:0;" />
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="value" id="totalNotes">0</div><div class="label">Notes</div></div>
+                    <div class="stat-card"><div class="value" id="totalTx">0</div><div class="label">Transactions</div></div>
+                    <div class="stat-card"><div class="value">~$0.001</div><div class="label">Per Note</div></div>
+                    <div class="stat-card"><div class="value">2000x</div><div class="label">Cheaper</div></div>
+                </div>
+
+                <div id="notesContent">
+                    <div class="connect-prompt" id="connectPromptNotes">
+                        <h3>Connect Your Wallet</h3>
+                        <p>Connect a Solana wallet to inscribe notes on-chain. Your wallet signs and pays for each transaction.</p>
+                        <button class="btn btn-purple" onclick="openWalletModal()">Connect Wallet</button>
+                    </div>
+                </div>
+
+                <div id="noteForm" style="display:none">
+                    <div class="card">
+                        <div class="card-title">&#9998; New Note</div>
+                        <input type="text" id="noteTitle" placeholder="Title" />
+                        <textarea id="noteContent" placeholder="Write something permanent..."></textarea>
+                        <div class="btn-row">
+                            <button class="btn" onclick="createNote()">Inscribe On-Chain</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="notesList"></div>
+            </div>
+
+            <!-- TABLES PAGE -->
+            <div id="page-tables" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Database Tables</h2>
+                        <p>On-chain structured data storage — like SQL but on Solana</p>
+                    </div>
+                </div>
+                <div id="tablesContent">
+                    <div class="connect-prompt">
+                        <h3>Connect Your Wallet</h3>
+                        <p>Connect to write and read on-chain database tables.</p>
+                        <button class="btn btn-purple" onclick="openWalletModal()">Connect Wallet</button>
+                    </div>
+                </div>
+                <div id="tableForm" style="display:none">
+                    <div class="card">
+                        <div class="card-title">&#9638; Write Row</div>
+                        <label>Table Name</label>
+                        <input type="text" id="tableName" placeholder="e.g. users, products, logs" />
+                        <label>Row Data (JSON)</label>
+                        <textarea id="rowData" placeholder='{"id": 1, "name": "Alice", "role": "admin"}'></textarea>
+                        <div class="btn-row">
+                            <button class="btn" onclick="writeRow()">Write to Table</button>
+                            <button class="btn btn-secondary" onclick="readTable()">Read Table</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Query Results</div>
+                        <div id="tableResults" class="table-grid">
+                            <div class="empty"><div class="empty-icon">&#9638;</div>Write or read a table to see results</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FILES PAGE -->
+            <div id="page-files" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>On-Chain Files</h2>
+                        <p>Upload and browse files inscribed on Solana</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">&#8593; Upload File</div>
+                    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                        <div class="dropzone-icon">&#128228;</div>
+                        <div class="dropzone-text">
+                            <strong>Click to upload</strong> or drag and drop<br>
+                            <span style="font-size:0.72rem;color:#333;">Files are inscribed permanently on Solana</span>
+                        </div>
+                    </div>
+                    <input type="file" id="fileInput" style="display:none" onchange="handleFileSelect(event)" />
+                    <div id="uploadStatus" style="margin-top:12px;font-size:0.82rem;color:#555;"></div>
+                </div>
+                <div class="card">
+                    <div class="card-title" style="justify-content:space-between;">
+                        <span>&#9776; Inventory</span>
+                        <button class="btn btn-sm btn-secondary" onclick="loadFiles()">Refresh</button>
+                    </div>
+                    <div id="filesList">
+                        <div class="empty"><div class="empty-icon">&#9776;</div>Connect wallet and click refresh</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONNECTIONS PAGE -->
+            <div id="page-connections" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Connections</h2>
+                        <p>Manage on-chain connections with other wallets</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">&#9734; Add Connection</div>
+                    <label>Wallet Address</label>
+                    <input type="text" id="friendPubkey" placeholder="Paste a Solana wallet address..." />
+                    <div class="btn-row">
+                        <button class="btn btn-purple" onclick="sendFriendRequest()">Send Connection Request</button>
+                        <button class="btn btn-secondary" onclick="checkConnectionStatus()">Check Status</button>
+                    </div>
+                    <div id="connectionCheckResult" style="margin-top:12px;"></div>
+                </div>
+                <div class="card">
+                    <div class="card-title" style="justify-content:space-between;">
+                        <span>Your Connections</span>
+                        <button class="btn btn-sm btn-secondary" onclick="loadConnections()">Refresh</button>
+                    </div>
+                    <div id="connectionsList">
+                        <div class="empty"><div class="empty-icon">&#9734;</div>No connections yet</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MESSAGES PAGE -->
+            <div id="page-messages" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Messages</h2>
+                        <p>On-chain encrypted messaging between connected wallets</p>
+                    </div>
+                </div>
+                <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                    <div style="width:220px;flex-shrink:0;">
+                        <div class="card" style="padding:12px;">
+                            <div style="font-size:0.72rem;color:#444;text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:12px;padding:0 4px;">Conversations</div>
+                            <div id="msgContactsList">
+                                <div style="text-align:center;padding:20px;color:#333;font-size:0.82rem;">No conversations</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="flex:1;min-width:300px;">
+                        <div class="card" id="chatCard" style="padding:0;">
+                            <div id="chatArea" style="padding:24px;">
+                                <div class="empty"><div class="empty-icon">&#9993;</div>Select a connection to start messaging</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHAIN READER PAGE -->
+            <div id="page-reader" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Chain Reader</h2>
+                        <p>Read any IQLabs inscription by transaction signature</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">&#8623; Read Transaction</div>
+                    <input type="text" id="txSig" placeholder="Paste a Solana transaction signature..." />
+                    <div class="btn-row">
+                        <button class="btn" onclick="readTx()">Read from Chain</button>
+                    </div>
+                </div>
+                <div id="txResult"></div>
+            </div>
+
+            <!-- PROFILE PAGE -->
+            <div id="page-profile" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Profile</h2>
+                        <p>Your on-chain identity stored via IQLabs tables</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div id="profileDisplay">
+                        <div class="profile-avatar" id="profileAvatar">?</div>
+                        <div id="profileInfo" style="color:#555;font-size:0.85rem;">Connect wallet to view profile</div>
+                    </div>
+                </div>
+                <div class="card" id="profileForm" style="display:none;">
+                    <div class="card-title">&#9673; Edit Profile</div>
+                    <label>Display Name</label>
+                    <input type="text" id="profileName" placeholder="Your name" />
+                    <label>Bio</label>
+                    <textarea id="profileBio" placeholder="Tell the world about yourself..." style="min-height:60px;"></textarea>
+                    <div class="btn-row">
+                        <button class="btn" onclick="saveProfile()">Save On-Chain</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ACTIVITY PAGE -->
+            <div id="page-activity" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Activity</h2>
+                        <p>Recent on-chain operations</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div id="activityFeed">
+                        <div class="empty"><div class="empty-icon">&#9672;</div>Activity will appear as you use the workspace</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SEARCH RESULTS PAGE -->
+            <div id="page-search" class="page">
+                <div class="page-header">
+                    <div>
+                        <h2>Search Results</h2>
+                        <p id="searchQuery">Searching...</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div id="searchResults">
+                        <div class="empty"><div class="empty-icon">&#128269;</div>Enter a search term</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wallet Modal -->
+    <div class="modal-overlay" id="walletModal">
+        <div class="modal">
+            <span class="modal-close" onclick="closeWalletModal()">&times;</span>
+            <h3>Connect Wallet</h3>
+            <p style="color:#555;font-size:0.82rem;margin-bottom:20px;">Choose a Solana wallet to connect</p>
+            <div id="walletOptions"></div>
+            <div style="text-align:center;margin-top:16px;font-size:0.72rem;color:#333;">
+                Don't have a wallet? <a href="https://phantom.app/" target="_blank" style="color:var(--accent2);text-decoration:none;">Get Phantom</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const BASE = window.location.pathname.replace(/\/$/, '');
+        const API = BASE + '/api';
+        const activities = [];
+        let allNotes = [];
+        let txCount = 0;
+        let connectedWallet = null;
+        let walletPublicKey = null;
+        let activeChatTarget = null;
+        let connectionsList = [];
+
+        // === MOBILE SIDEBAR ===
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('show');
+        }
+
+        // === WALLET ===
+        const WALLETS = [
+            {
+                name: 'Phantom', id: 'walletPhantom',
+                icon: 'https://raw.githubusercontent.com/0xa3k5/web3icons/main/raw-svgs/wallets/branded/phantom.svg',
+                getProvider: () => window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null),
+                installUrl: 'https://phantom.app/',
+                deepLink: () => `https://phantom.app/ul/browse/${encodeURIComponent(window.location.href)}?ref=${encodeURIComponent(window.location.origin)}`,
+            },
+            {
+                name: 'Solflare', id: 'walletSolflare',
+                icon: 'https://raw.githubusercontent.com/0xa3k5/web3icons/main/raw-svgs/wallets/branded/solflare.svg',
+                getProvider: () => window.solflare?.isSolflare ? window.solflare : null,
+                installUrl: 'https://solflare.com/',
+                deepLink: () => `https://solflare.com/ul/v1/browse/${encodeURIComponent(window.location.href)}?ref=${encodeURIComponent(window.location.origin)}`,
+            },
+            {
+                name: 'Backpack', id: 'walletBackpack',
+                icon: 'https://raw.githubusercontent.com/0xa3k5/web3icons/main/raw-svgs/wallets/branded/backpack.svg',
+                getProvider: () => window.backpack?.isBackpack ? window.backpack : null,
+                installUrl: 'https://backpack.app/',
+            },
+        ];
+
+        function openWalletModal() {
+            if (connectedWallet) { disconnectWallet(); return; }
+            document.getElementById('walletModal').classList.add('show');
+            renderWalletOptions();
+        }
+
+        function closeWalletModal() {
+            document.getElementById('walletModal').classList.remove('show');
+        }
+
+        function renderWalletOptions() {
+            const container = document.getElementById('walletOptions');
+            const mobile = isMobile();
+            container.innerHTML = WALLETS.map((w, i) => {
+                const provider = w.getProvider();
+                const installed = !!provider;
+                const hasDeepLink = mobile && w.deepLink;
+                const clickAction = installed ? `connectWallet(${i})` 
+                    : hasDeepLink ? `connectWallet(${i})`
+                    : `window.open('${w.installUrl}','_blank')`;
+                const statusText = installed ? 'Detected — tap to connect' 
+                    : hasDeepLink ? 'Tap to open in app'
+                    : 'Not installed';
+                const badgeText = installed ? 'DETECTED'
+                    : hasDeepLink ? 'OPEN ↗'
+                    : 'INSTALL ↗';
+                const badgeColor = installed ? 'var(--accent)' 
+                    : hasDeepLink ? 'var(--accent2)' 
+                    : 'var(--accent2)';
+                return `
+                    <div class="wallet-option ${installed || hasDeepLink ? '' : 'not-installed'}" id="${w.id}" onclick="${clickAction}">
+                        <img src="${w.icon}" width="36" height="36" style="border-radius:8px;" />
+                        <div style="flex:1">
+                            <div class="name">${w.name}</div>
+                            <div class="desc" id="${w.id.replace('wallet','').toLowerCase()}Status">${statusText}</div>
+                        </div>
+                        <span style="color:${badgeColor};font-size:0.7rem;font-weight:600;">${badgeText}</span>
+                    </div>`;
+            }).join('');
+
+            const anyDetected = WALLETS.some(w => w.getProvider());
+            if (!anyDetected && !mobile) {
+                container.innerHTML += `
+                    <div style="text-align:center;padding:16px;color:#555;font-size:0.82rem;margin-top:8px;background:rgba(255,68,68,0.04);border:1px solid rgba(255,68,68,0.1);border-radius:8px;">
+                        No Solana wallet detected. Install a browser extension above to continue.
+                    </div>`;
+            } else if (!anyDetected && mobile) {
+                container.innerHTML += `
+                    <div style="text-align:center;padding:16px;color:#888;font-size:0.82rem;margin-top:8px;background:rgba(100,100,255,0.04);border:1px solid rgba(100,100,255,0.1);border-radius:8px;">
+                        📱 On mobile? Tap a wallet above to open this page inside the wallet's browser for seamless connection.
+                    </div>`;
+            }
+        }
+
+        function parsePythonError(msg) {
+            // Extract the last meaningful line from Python tracebacks
+            if (msg.includes('RPCException')) {
+                if (msg.includes('no record of a prior credit')) return '⚠️ Wallet has no SOL. Fund your wallet to pay fees (~0.003 SOL).';
+                if (msg.includes('AccountNotFound')) return '⚠️ Account not found on-chain. Your wallet may need SOL.';
+                if (msg.includes('BlockhashNotFound')) return 'Transaction expired. Please try again.';
+                if (msg.includes('InsufficientFunds')) return '⚠️ Not enough SOL to cover the transaction fee.';
+                const match = msg.match(/message:\s*"([^"]+)"/);
+                if (match) return 'Solana error: ' + match[1];
+            }
+            if (msg.includes('TypeError')) return 'Server error — please try again.';
+            if (msg.includes('ImportError') || msg.includes('ModuleNotFoundError')) return 'Server configuration error. Contact support.';
+            if (msg.includes('timeout') || msg.includes('TimeoutError')) return 'Request timed out — Solana may be congested.';
+            // Generic: grab last line
+            const lines = msg.trim().split('\n').filter(l => l.trim() && !l.startsWith(' ') && !l.startsWith('File'));
+            return lines[lines.length - 1]?.slice(0, 120) || 'An unexpected error occurred.';
+        }
+
+        function isMobile() {
+            return /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        async function getProvider(w) {
+            // Try to get provider, with retry for slow injection
+            let provider = w.getProvider();
+            if (!provider) {
+                // Wait up to 1s for provider to inject
+                await new Promise(r => setTimeout(r, 500));
+                provider = w.getProvider();
+            }
+            return provider;
+        }
+
+        async function connectWallet(walletIndex) {
+            const w = WALLETS[walletIndex];
+            let provider = await getProvider(w);
+            
+            // On mobile, if no provider detected, try deep link to open in wallet's browser
+            if (!provider && isMobile() && w.deepLink) {
+                window.location.href = w.deepLink();
+                return;
+            }
+            if (!provider) {
+                window.open(w.installUrl, '_blank');
+                return;
+            }
+
+            try {
+                console.log('[Wallet] Connecting to', w.name, 'provider:', provider);
+                console.log('[Wallet] Provider keys:', Object.keys(provider));
+                console.log('[Wallet] isConnected:', provider.isConnected);
+                toast('Connecting to ' + w.name + '...', 'loading', 10000);
+
+                let pubkey;
+
+                // If already connected, just grab the key
+                if (provider.isConnected && provider.publicKey) {
+                    console.log('[Wallet] Already connected, using existing key');
+                    pubkey = provider.publicKey.toString();
+                } else {
+                    // Try connect() first, fall back to request() method
+                    let resp;
+                    try {
+                        console.log('[Wallet] Trying provider.connect()...');
+                        resp = await provider.connect();
+                        console.log('[Wallet] Connect response:', resp);
+                    } catch (connectErr) {
+                        console.warn('[Wallet] connect() failed, trying request() method:', connectErr.message);
+                        try {
+                            resp = await provider.request({ method: "connect" });
+                            console.log('[Wallet] request() response:', resp);
+                        } catch (reqErr) {
+                            console.warn('[Wallet] request() also failed, trying disconnect+reconnect:', reqErr.message);
+                            // Last resort: disconnect stale state then reconnect
+                            try { await provider.disconnect(); } catch(e) {}
+                            await new Promise(r => setTimeout(r, 500));
+                            resp = await provider.connect();
+                        }
+                    }
+                    pubkey = resp?.publicKey?.toString() || provider.publicKey?.toString();
+                }
+
+                console.log('[Wallet] Public key:', pubkey);
+                if (!pubkey) throw new Error('No public key returned');
+
+                walletPublicKey = pubkey;
+                connectedWallet = { name: w.name, provider };
+
+                provider.on?.('disconnect', () => {
+                    connectedWallet = null;
+                    walletPublicKey = null;
+                    updateWalletUI();
+                    toast('Wallet disconnected');
+                });
+
+                provider.on?.('accountChanged', (newPubkey) => {
+                    if (newPubkey) {
+                        walletPublicKey = newPubkey.toString();
+                        updateWalletUI();
+                        fetchBalance();
+                        toast('Account changed: ' + walletPublicKey.slice(0,4) + '...' + walletPublicKey.slice(-4));
+                    } else {
+                        disconnectWallet();
+                    }
+                });
+
+                closeWalletModal();
+                updateWalletUI();
+                toast('Connected: ' + walletPublicKey.slice(0, 4) + '...' + walletPublicKey.slice(-4) + ' via ' + w.name);
+                logActivity('write', `<strong>${w.name} connected:</strong> ${walletPublicKey.slice(0, 6)}...${walletPublicKey.slice(-4)}`);
+                fetchBalance();
+                loadProfile();
+
+            } catch (err) {
+                console.error('[Wallet] Connection error:', err);
+                if (err.code === 4001 || err.message?.includes('User rejected')) {
+                    toast('Connection cancelled', 'error');
+                } else {
+                    toast('Failed: ' + (err.message || err), 'error');
+                }
+            }
+        }
+
+        function disconnectWallet() {
+            try { connectedWallet?.provider?.disconnect?.(); } catch {}
+            connectedWallet = null;
+            walletPublicKey = null;
+            updateWalletUI();
+            toast('Wallet disconnected');
+        }
+
+        async function fetchBalance() {
+            if (!walletPublicKey) return;
+            try {
+                const res = await fetch(API + '/balance?pubkey=' + walletPublicKey);
+                const data = await res.json();
+                if (data.balance !== undefined) {
+                    document.getElementById('balBadge').textContent = data.balance.toFixed(4) + ' SOL';
+                }
+            } catch {}
+        }
+
+        function updateWalletUI() {
+            const btn = document.getElementById('walletBtn');
+            const connected = !!walletPublicKey;
+
+            if (connected) {
+                btn.className = 'wallet-btn connected';
+                btn.innerHTML = `
+                    <div class="wallet-dot live"></div>
+                    <span class="wallet-addr" title="${walletPublicKey}">${walletPublicKey.slice(0,4)}...${walletPublicKey.slice(-4)}</span>`;
+                document.getElementById('connectPromptNotes').style.display = 'none';
+                document.getElementById('noteForm').style.display = 'block';
+                document.getElementById('tablesContent').style.display = 'none';
+                document.getElementById('tableForm').style.display = 'block';
+                document.getElementById('profileForm').style.display = 'block';
+                document.getElementById('profileAvatar').textContent = walletPublicKey.slice(0,2).toUpperCase();
+            } else {
+                btn.className = 'wallet-btn disconnected';
+                btn.innerHTML = `<div class="wallet-dot off"></div><span>Connect Wallet</span>`;
+                document.getElementById('balBadge').textContent = '';
+                document.getElementById('connectPromptNotes').style.display = '';
+                document.getElementById('noteForm').style.display = 'none';
+                document.getElementById('tablesContent').style.display = '';
+                document.getElementById('tableForm').style.display = 'none';
+                document.getElementById('profileForm').style.display = 'none';
+                document.getElementById('profileAvatar').textContent = '?';
+                document.getElementById('profileInfo').textContent = 'Connect wallet to view profile';
+            }
+        }
+
+        // Auto-detect wallet on page load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                for (let i = 0; i < WALLETS.length; i++) {
+                    const provider = WALLETS[i].getProvider();
+                    if (provider?.isConnected && provider.publicKey) {
+                        walletPublicKey = provider.publicKey.toString();
+                        connectedWallet = { name: WALLETS[i].name, provider };
+                        updateWalletUI();
+                        fetchBalance();
+                        loadProfile();
+                        logActivity('write', `<strong>Auto-connected:</strong> ${WALLETS[i].name}`);
+                        break;
+                    }
+                }
+            }, 500);
+        });
+
+        // === NAVIGATION ===
+        function showPage(page, el) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('page-' + page).classList.add('active');
+            if (el) el.classList.add('active');
+            // Close mobile sidebar
+            if (window.innerWidth <= 768) {
+                document.getElementById('sidebar').classList.remove('open');
+                document.getElementById('sidebarOverlay').classList.remove('show');
+            }
+        }
+
+        // === TOAST ===
+        function toast(msg, type = 'success', duration = 4000) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast ' + type + ' show';
+            clearTimeout(t._hideTimer);
+            t._hideTimer = setTimeout(() => t.classList.remove('show'), duration);
+            t.onclick = () => { clearTimeout(t._hideTimer); t.classList.remove('show'); };
+        }
+
+        function logActivity(type, text) {
+            activities.unshift({ type, text, time: new Date().toLocaleTimeString() });
+            renderActivity();
+        }
+
+        function renderActivity() {
+            const feed = document.getElementById('activityFeed');
+            if (activities.length === 0) return;
+            feed.innerHTML = activities.map(a => `
+                <div class="activity-item">
+                    <div class="activity-dot ${a.type}"></div>
+                    <div>
+                        <div class="activity-text">${a.text}</div>
+                        <div class="activity-time">${a.time}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // === NOTES ===
+        async function createNote() {
+            if (!walletPublicKey) return toast('Connect wallet first', 'error');
+            const title = document.getElementById('noteTitle').value.trim();
+            const content = document.getElementById('noteContent').value.trim();
+            if (!title || !content) return toast('Fill in both fields', 'error');
+
+            const provider = connectedWallet?.provider;
+            if (!provider) return toast('Wallet not connected', 'error');
+
+            try {
+                // Step 1: Ask server to build the unsigned transaction
+                toast('Preparing transaction...', 'loading', 30000);
+                const prepRes = await fetch(API + '/prepare-note', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pubkey: walletPublicKey, title, content })
+                });
+                const prepData = await prepRes.json();
+                if (prepData.error) throw new Error(prepData.error);
+
+                // Step 2: Deserialize the transaction message and have wallet sign it
+                toast('Please approve in your wallet...', 'loading', 60000);
+                const txBytes = Uint8Array.from(atob(prepData.transaction), c => c.charCodeAt(0));
+                
+                // Create a Transaction from the serialized message
+                // We need @solana/web3.js for this — load it dynamically
+                if (!window._solanaWeb3) {
+                    toast('Loading Solana libraries...', 'loading', 15000);
+                    await new Promise((resolve, reject) => {
+                        const s = document.createElement('script');
+                        s.src = 'https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js';
+                        s.onload = resolve;
+                        s.onerror = reject;
+                        document.head.appendChild(s);
+                    });
+                    window._solanaWeb3 = window.solanaWeb3;
+                }
+                const { Transaction, Message, Connection } = window._solanaWeb3;
+                
+                const message = Message.from(txBytes);
+                const tx = Transaction.populate(message);
+                
+                // Have wallet sign
+                const signedTx = await provider.signTransaction(tx);
+                
+                // Step 3: Submit the signed transaction
+                toast('Submitting to Solana...', 'loading', 30000);
+                const serialized = signedTx.serialize();
+                const b64 = btoa(String.fromCharCode(...serialized));
+                
+                const submitRes = await fetch(API + '/submit-tx', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ signed_tx: b64 })
+                });
+                const submitData = await submitRes.json();
+                if (submitData.error) throw new Error(submitData.error);
+
+                const sig = submitData.signature;
+                const explorerUrl = `https://solscan.io/tx/${sig}`;
+                
+                toast('Inscribed! TX: ' + sig.slice(0, 20) + '...');
+                logActivity('write', `<strong>Note inscribed:</strong> "${esc(title)}" &mdash; <a href="${explorerUrl}" target="_blank" style="color:var(--accent2)">view tx</a>`);
+                document.getElementById('noteTitle').value = '';
+                document.getElementById('noteContent').value = '';
+                
+                // Add to local notes list
+                notes.push({
+                    title, content,
+                    timestamp: Math.floor(Date.now() / 1000),
+                    tx_signature: sig,
+                    explorer_url: explorerUrl,
+                    author: walletPublicKey
+                });
+                txCount++;
+                loadNotes();
+                fetchBalance();
+            } catch (err) {
+                console.error('[Note] Error:', err);
+                const msg = err.message || String(err);
+                if (err.code === 4001 || msg.includes('User rejected')) {
+                    toast('Transaction cancelled by user', 'error');
+                } else if (msg.includes('no record of a prior credit') || msg.includes('AccountNotFound')) {
+                    toast('⚠️ Insufficient SOL — your wallet needs SOL to pay the inscription fee (~0.003 SOL)', 'error', 8000);
+                } else if (msg.includes('blockhash not found') || msg.includes('Blockhash not found')) {
+                    toast('Transaction expired. Please try again.', 'error');
+                } else if (msg.includes('Traceback')) {
+                    // Parse Python errors into friendly messages
+                    const friendly = parsePythonError(msg);
+                    toast(friendly, 'error', 6000);
+                } else if (msg.includes('0x1')) {
+                    toast('Transaction failed on-chain. The program returned an error.', 'error');
+                } else if (msg.includes('timeout') || msg.includes('Timeout')) {
+                    toast('Request timed out. Solana might be congested — try again.', 'error');
+                } else {
+                    toast('Failed: ' + msg.slice(0, 120), 'error', 6000);
+                }
+            }
+        }
+
+        async function loadNotes() {
+            try {
+                const res = await fetch(API + '/notes');
+                allNotes = await res.json();
+                document.getElementById('totalNotes').textContent = allNotes.length;
+                document.getElementById('totalTx').textContent = allNotes.length + txCount;
+
+                const el = document.getElementById('notesList');
+                if (allNotes.length === 0) {
+                    el.innerHTML = '<div class="empty"><div class="empty-icon">&#9998;</div>No notes yet</div>';
+                    return;
+                }
+                el.innerHTML = [...allNotes].reverse().map(n => `
+                    <div class="note-item">
+                        <div class="title">${esc(n.title)}</div>
+                        <div class="content">${esc(n.content)}</div>
+                        ${n.author ? `<div class="author">${n.author.slice(0,4)}...${n.author.slice(-4)}</div>` : ''}
+                        <div class="meta">
+                            <span>${new Date(n.timestamp * 1000).toLocaleString()}</span>
+                            <a href="${n.explorer_url}" target="_blank">Solscan &#8599;</a>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) { console.error(err); }
+        }
+
+        function filterNotes() {
+            const q = document.getElementById('notesSearch').value.trim().toLowerCase();
+            const el = document.getElementById('notesList');
+            const filtered = q ? allNotes.filter(n =>
+                (n.title || '').toLowerCase().includes(q) ||
+                (n.content || '').toLowerCase().includes(q)
+            ) : allNotes;
+            if (filtered.length === 0) {
+                el.innerHTML = '<div class="empty"><div class="empty-icon">&#9998;</div>' + (q ? 'No matching notes' : 'No notes yet') + '</div>';
+                return;
+            }
+            el.innerHTML = [...filtered].reverse().map(n => `
+                <div class="note-item">
+                    <div class="title">${esc(n.title)}</div>
+                    <div class="content">${esc(n.content)}</div>
+                    ${n.author ? `<div class="author">${n.author.slice(0,4)}...${n.author.slice(-4)}</div>` : ''}
+                    <div class="meta">
+                        <span>${new Date(n.timestamp * 1000).toLocaleString()}</span>
+                        <a href="${n.explorer_url}" target="_blank">Solscan &#8599;</a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // === EXPORT ===
+        function exportNotes() {
+            if (allNotes.length === 0) return toast('No notes to export', 'error');
+            const data = JSON.stringify({ notes: allNotes, exported_at: new Date().toISOString() }, null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'iq-workspace-notes.json'; a.click();
+            URL.revokeObjectURL(url);
+            toast('Notes exported as JSON');
+            logActivity('read', '<strong>Exported</strong> notes as JSON');
+        }
+
+        // === TABLES ===
+        async function writeRow() {
+            if (!walletPublicKey) return toast('Connect wallet first', 'error');
+            const table = document.getElementById('tableName').value.trim();
+            const rawData = document.getElementById('rowData').value.trim();
+            if (!table || !rawData) return toast('Fill in table name and JSON data', 'error');
+            let rowData;
+            try { rowData = JSON.parse(rawData); } catch { return toast('Invalid JSON', 'error'); }
+
+            toast('Writing row to chain...', 'loading', 30000);
+            try {
+                const res = await fetch(API + '/tables/write', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ table, row: rowData, pubkey: walletPublicKey })
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                toast('Row written! TX: ' + data.signature.slice(0, 20) + '...');
+                logActivity('write', `<strong>Row written</strong> to table "${esc(table)}"`);
+                txCount++;
+                readTable();
+                fetchBalance();
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        async function readTable() {
+            const table = document.getElementById('tableName').value.trim();
+            if (!table) return toast('Enter a table name', 'error');
+            toast('Reading table...', 'loading', 15000);
+            try {
+                const res = await fetch(API + '/tables/read?table=' + encodeURIComponent(table));
+                const data = await res.json();
+                logActivity('read', `<strong>Read table</strong> "${esc(table)}" &mdash; ${Array.isArray(data) ? data.length : 0} rows`);
+                const el = document.getElementById('tableResults');
+                if (!Array.isArray(data) || data.length === 0) {
+                    el.innerHTML = '<div class="empty">No rows found</div>';
+                    toast('Table read complete');
+                    return;
+                }
+                const keys = Object.keys(data[0]);
+                el.innerHTML = `<table><thead><tr>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${data.map(row => `<tr>${keys.map(k => `<td>${esc(String(row[k] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+                toast('Table read complete');
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        // === FILES ===
+        async function loadFiles() {
+            toast('Fetching inventory...', 'loading', 15000);
+            try {
+                const res = await fetch(API + '/files');
+                const data = await res.json();
+                logActivity('read', `<strong>Loaded files</strong> &mdash; ${Array.isArray(data) ? data.length : 0} items`);
+                const el = document.getElementById('filesList');
+                if (!Array.isArray(data) || data.length === 0) {
+                    el.innerHTML = '<div class="empty">No files found</div>';
+                    toast('Done'); return;
+                }
+                el.innerHTML = data.map(f => {
+                    const name = f.filename || f.name || 'Unnamed';
+                    const ext = name.split('.').pop().toLowerCase();
+                    const icon = {json:'&#128196;', txt:'&#128196;', png:'&#127912;', jpg:'&#127912;', gif:'&#127912;', pdf:'&#128213;', md:'&#128196;'}[ext] || '&#128196;';
+                    return `
+                    <div class="file-item">
+                        <div class="file-icon">${icon}</div>
+                        <div class="file-info">
+                            <div class="file-name">${esc(name)}</div>
+                            <div class="file-meta">${esc(f.signature || f.tx || '')}</div>
+                        </div>
+                    </div>`;
+                }).join('');
+                toast('Inventory loaded');
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        // === FILE UPLOAD ===
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', e => {
+            e.preventDefault(); dropzone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+        });
+
+        function handleFileSelect(e) {
+            if (e.target.files.length) uploadFile(e.target.files[0]);
+        }
+
+        async function uploadFile(file) {
+            if (!walletPublicKey) return toast('Connect wallet first', 'error');
+            if (file.size > 100000) return toast('File too large (max 100KB for on-chain)', 'error');
+
+            const statusEl = document.getElementById('uploadStatus');
+            statusEl.innerHTML = `<span style="color:var(--accent2);">Uploading ${esc(file.name)}...</span>`;
+            toast('Inscribing file to Solana...', 'loading', 60000);
+
+            try {
+                const reader = new FileReader();
+                const b64 = await new Promise((resolve, reject) => {
+                    reader.onload = () => resolve(reader.result.split(',')[1]);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+
+                const res = await fetch(API + '/upload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, data: b64, filetype: file.type })
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+
+                statusEl.innerHTML = `<span style="color:var(--accent);">Uploaded! TX: ${data.signature.slice(0,20)}... (${data.chunks} chunks)</span>`;
+                toast('File inscribed on-chain!');
+                logActivity('write', `<strong>File uploaded:</strong> ${esc(file.name)}`);
+                txCount++;
+                fetchBalance();
+                loadFiles();
+            } catch (err) {
+                statusEl.innerHTML = `<span style="color:var(--danger);">Failed: ${esc(err.message)}</span>`;
+                toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000);
+            }
+        }
+
+        // === CONNECTIONS ===
+        async function sendFriendRequest() {
+            if (!walletPublicKey) return toast('Connect wallet first', 'error');
+            const target = document.getElementById('friendPubkey').value.trim();
+            if (!target || target.length < 32) return toast('Enter a valid wallet address', 'error');
+
+            toast('Sending connection request...', 'loading', 30000);
+            try {
+                const res = await fetch(API + '/connections/request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target })
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                toast('Connection request sent!');
+                logActivity('write', `<strong>Connection requested:</strong> ${target.slice(0,6)}...${target.slice(-4)}`);
+                document.getElementById('friendPubkey').value = '';
+                txCount++;
+                fetchBalance();
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        async function checkConnectionStatus() {
+            const target = document.getElementById('friendPubkey').value.trim();
+            if (!target) return toast('Enter a wallet address', 'error');
+
+            toast('Checking connection...', 'loading', 15000);
+            try {
+                const res = await fetch(API + '/connections/check?target=' + encodeURIComponent(target));
+                const data = await res.json();
+                const statusColors = { none: '#555', pending: '#ffa500', approved: 'var(--accent)', blocked: 'var(--danger)' };
+                document.getElementById('connectionCheckResult').innerHTML = `
+                    <div style="padding:12px;border:1px solid var(--border);border-radius:8px;font-size:0.85rem;">
+                        Status: <strong style="color:${statusColors[data.status] || '#555'}">${data.status.toUpperCase()}</strong>
+                        ${data.requester ? ` &middot; Requester: party ${data.requester}` : ''}
+                    </div>`;
+                toast('Connection status: ' + data.status);
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        async function loadConnections() {
+            toast('Loading connections...', 'loading', 30000);
+            try {
+                const res = await fetch(API + '/connections');
+                const data = await res.json();
+                connectionsList = Array.isArray(data) ? data : [];
+                logActivity('read', `<strong>Loaded connections</strong> &mdash; ${connectionsList.length} found`);
+                renderConnections();
+                renderMsgContacts();
+                toast('Connections loaded');
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        function renderConnections() {
+            const el = document.getElementById('connectionsList');
+            if (connectionsList.length === 0) {
+                el.innerHTML = '<div class="empty"><div class="empty-icon">&#9734;</div>No connections yet</div>';
+                return;
+            }
+            el.innerHTML = connectionsList.map(c => {
+                const otherParty = c.party_b || c.party_a || 'Unknown';
+                const status = c.status || 'pending';
+                return `
+                    <div class="conn-item" onclick="document.getElementById('friendPubkey').value='${otherParty}'">
+                        <div class="conn-avatar ${status}">${otherParty.slice(0,2)}</div>
+                        <div class="conn-info">
+                            <div class="conn-pubkey">${otherParty}</div>
+                            <div class="conn-status ${status}">${status}</div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // === MESSAGES ===
+        function renderMsgContacts() {
+            const el = document.getElementById('msgContactsList');
+            const approved = connectionsList.filter(c => c.status === 'approved');
+            if (approved.length === 0) {
+                el.innerHTML = '<div style="text-align:center;padding:20px;color:#333;font-size:0.82rem;">No approved connections</div>';
+                return;
+            }
+            el.innerHTML = approved.map(c => {
+                const other = c.party_b || c.party_a || 'Unknown';
+                const isActive = activeChatTarget === other;
+                return `
+                    <div class="conn-item ${isActive ? 'active' : ''}" style="padding:10px 12px;margin-bottom:4px;" onclick="openChat('${other}')">
+                        <div class="conn-avatar approved" style="width:28px;height:28px;font-size:0.7rem;">${other.slice(0,2)}</div>
+                        <div class="conn-pubkey" style="font-size:0.72rem;">${other.slice(0,4)}...${other.slice(-4)}</div>
+                    </div>`;
+            }).join('');
+        }
+
+        async function openChat(target) {
+            activeChatTarget = target;
+            renderMsgContacts();
+            const chatArea = document.getElementById('chatArea');
+            chatArea.innerHTML = `
+                <div style="padding:0 24px;">
+                    <div style="display:flex;align-items:center;gap:10px;padding:16px 0;border-bottom:1px solid var(--border);">
+                        <div class="conn-avatar approved" style="width:32px;height:32px;font-size:0.8rem;">${target.slice(0,2)}</div>
+                        <div>
+                            <div style="font-weight:600;font-size:0.85rem;">${target.slice(0,6)}...${target.slice(-4)}</div>
+                            <div style="font-size:0.7rem;color:var(--accent);">on-chain messages</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-container" style="padding:0 24px 24px;">
+                    <div class="chat-messages" id="chatMessages">
+                        <div style="text-align:center;color:#333;font-size:0.82rem;padding:20px;">Loading messages...</div>
+                    </div>
+                    <div class="chat-input">
+                        <input type="text" id="msgInput" placeholder="Type a message..." style="margin:0;" onkeydown="if(event.key==='Enter')sendMsg()" />
+                        <button class="btn btn-sm" onclick="sendMsg()">Send</button>
+                    </div>
+                </div>`;
+
+            // Load messages
+            try {
+                const res = await fetch(API + '/messages?target=' + encodeURIComponent(target));
+                const msgs = await res.json();
+                const msgEl = document.getElementById('chatMessages');
+                if (!Array.isArray(msgs) || msgs.length === 0) {
+                    msgEl.innerHTML = '<div style="text-align:center;color:#333;font-size:0.82rem;padding:20px;">No messages yet. Say hello!</div>';
+                    return;
+                }
+                msgEl.innerHTML = msgs.map(m => {
+                    const isSent = m.from === walletPublicKey || (m.from && !m.to);
+                    return `
+                        <div class="chat-msg ${isSent ? 'sent' : 'received'}">
+                            <div>${esc(m.text || m.data || JSON.stringify(m))}</div>
+                            <div class="msg-time">${m.ts ? new Date(m.ts * 1000).toLocaleTimeString() : ''}</div>
+                        </div>`;
+                }).join('');
+                msgEl.scrollTop = msgEl.scrollHeight;
+            } catch (err) {
+                document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:#555;padding:20px;">Could not load messages</div>';
+            }
+        }
+
+        async function sendMsg() {
+            if (!activeChatTarget) return;
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            toast('Sending message on-chain...', 'loading', 30000);
+            try {
+                const res = await fetch(API + '/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target: activeChatTarget, text })
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                toast('Message sent!');
+                logActivity('write', `<strong>Message sent</strong> to ${activeChatTarget.slice(0,6)}...`);
+                txCount++;
+                fetchBalance();
+                openChat(activeChatTarget);
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        // === CHAIN READER ===
+        async function readTx() {
+            const sig = document.getElementById('txSig').value.trim();
+            if (!sig) return toast('Paste a transaction signature', 'error');
+            toast('Reading from chain...', 'loading', 30000);
+            try {
+                const res = await fetch(API + '/read?tx=' + encodeURIComponent(sig));
+                const data = await res.json();
+                logActivity('read', `<strong>Read TX</strong> ${sig.slice(0, 16)}...`);
+                let display = data;
+                if (data.data) { try { display = { ...data, data: JSON.parse(data.data) }; } catch {} }
+                document.getElementById('txResult').innerHTML = `<div class="tx-result">${syntaxHL(JSON.stringify(display, null, 2))}</div>`;
+                toast('Data retrieved');
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        // === PROFILE ===
+        async function loadProfile() {
+            try {
+                const res = await fetch(API + '/profile');
+                const data = await res.json();
+                if (data.name) {
+                    document.getElementById('profileName').value = data.name;
+                    document.getElementById('profileBio').value = data.bio || '';
+                    document.getElementById('profileInfo').innerHTML = `
+                        <div style="font-size:1.1rem;font-weight:700;margin-bottom:4px;">${esc(data.name)}</div>
+                        <div style="color:#666;margin-bottom:8px;">${esc(data.bio || '')}</div>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#444;">${walletPublicKey || ''}</div>
+                        ${data.updated ? `<div style="font-size:0.7rem;color:#333;margin-top:4px;">Updated: ${new Date(data.updated * 1000).toLocaleDateString()}</div>` : ''}`;
+                    document.getElementById('profileAvatar').textContent = data.name.slice(0,2).toUpperCase();
+                } else {
+                    document.getElementById('profileInfo').innerHTML = `
+                        <div style="color:#555;">No profile set yet. Fill in the form below to save your on-chain identity.</div>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#444;margin-top:8px;">${walletPublicKey || ''}</div>`;
+                }
+            } catch {}
+        }
+
+        async function saveProfile() {
+            if (!walletPublicKey) return toast('Connect wallet first', 'error');
+            const name = document.getElementById('profileName').value.trim();
+            const bio = document.getElementById('profileBio').value.trim();
+            if (!name) return toast('Name is required', 'error');
+
+            toast('Saving profile on-chain...', 'loading', 30000);
+            try {
+                const res = await fetch(API + '/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, bio })
+                });
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                toast('Profile saved on-chain!');
+                logActivity('write', `<strong>Profile updated:</strong> ${esc(name)}`);
+                txCount++;
+                fetchBalance();
+                loadProfile();
+            } catch (err) { toast(err.message?.includes('Traceback') ? parsePythonError(err.message) : (err.message || 'An error occurred').slice(0, 150), 'error', 6000); }
+        }
+
+        // === SEARCH ===
+        async function doGlobalSearch() {
+            const q = document.getElementById('globalSearch').value.trim();
+            if (!q) return;
+
+            showPage('search');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('searchQuery').textContent = `Results for "${q}"`;
+            document.getElementById('searchResults').innerHTML = '<div style="text-align:center;padding:20px;color:#555;">Searching...</div>';
+
+            try {
+                const res = await fetch(API + '/search?q=' + encodeURIComponent(q));
+                const data = await res.json();
+                const el = document.getElementById('searchResults');
+                const results = [];
+
+                if (data.notes && data.notes.length > 0) {
+                    data.notes.forEach(n => results.push({
+                        type: 'note', title: n.title,
+                        snippet: n.content?.slice(0, 100) || '',
+                        url: n.explorer_url
+                    }));
+                }
+                if (data.files && data.files.length > 0) {
+                    data.files.forEach(f => results.push({
+                        type: 'file', title: f.filename || f.name || 'Unnamed',
+                        snippet: f.signature || f.tx || '',
+                        url: null
+                    }));
+                }
+
+                // Also search local notes
+                const localMatches = allNotes.filter(n =>
+                    n.title?.toLowerCase().includes(q.toLowerCase()) ||
+                    n.content?.toLowerCase().includes(q.toLowerCase())
+                );
+                localMatches.forEach(n => {
+                    if (!results.find(r => r.title === n.title)) {
+                        results.push({
+                            type: 'note (local)', title: n.title,
+                            snippet: n.content?.slice(0, 100) || '',
+                            url: n.explorer_url
+                        });
+                    }
+                });
+
+                if (results.length === 0) {
+                    el.innerHTML = '<div class="empty"><div class="empty-icon">&#128269;</div>No results found</div>';
+                    return;
+                }
+
+                el.innerHTML = results.map(r => `
+                    <div class="search-result-item" ${r.url ? `onclick="window.open('${r.url}','_blank')"` : ''}>
+                        <div class="sr-type">${r.type}</div>
+                        <div class="sr-title">${esc(r.title)}</div>
+                        <div class="sr-snippet">${esc(r.snippet)}</div>
+                    </div>
+                `).join('');
+
+                logActivity('read', `<strong>Searched:</strong> "${esc(q)}" &mdash; ${results.length} results`);
+            } catch (err) {
+                document.getElementById('searchResults').innerHTML = '<div class="empty">Search failed: ' + esc(err.message) + '</div>';
+            }
+        }
+
+        // === UTILS ===
+        function syntaxHL(json) {
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*")\s*:/g, '<span class="key">$1</span>:')
+                       .replace(/: ("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*")/g, ': <span class="val">$1</span>')
+                       .replace(/: (\d+)/g, ': <span class="val">$1</span>');
+        }
+        function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+        document.addEventListener('keydown', e => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                const active = document.querySelector('.page.active');
+                if (active.id === 'page-notes') createNote();
+                else if (active.id === 'page-tables') writeRow();
+            }
+            // Ctrl+K for search
+            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+                e.preventDefault();
+                document.getElementById('globalSearch').focus();
+            }
+        });
+
+        // Click outside modal to close
+        document.getElementById('walletModal').addEventListener('click', e => {
+            if (e.target === e.currentTarget) closeWalletModal();
+        });
+
+        loadNotes();
+    </script>
+</body>
+</html>
